@@ -1,0 +1,33 @@
+License notice for the legal document templates in this directory
+=================================================================
+
+All markdown files in this "templates" directory are derived from the
+standard legal agreement templates published by Common Paper
+(https://github.com/CommonPaper) and are licensed under the
+Creative Commons Attribution 4.0 International License (CC BY 4.0).
+
+License: https://creativecommons.org/licenses/by/4.0/
+Legal code: https://creativecommons.org/licenses/by/4.0/legalcode
+
+Attribution: Common Paper (https://commonpaper.com), makers of the
+Common Paper standard agreements. The templates are unmodified copies
+of the markdown files from the following Common Paper repositories:
+
+  - Mutual-NDA (Mutual-NDA.md, Mutual-NDA-coverpage.md)
+  - CSA (CSA.md)
+  - SLA (sla.md)
+  - DPA (DPA.md)
+  - Design-Partner-Agreement (design-partner-agreement.md)
+  - PSA (psa.md)
+  - Partnership-Agreement (Partnership-Agreement.md)
+  - BAA (BAA.md)
+  - Software-License-Agreement (Software-License-Agreement.md)
+  - Pilot-Agreement (Pilot-Agreement.md)
+  - AI-Addendum (AI-Addendum.md)
+
+Under CC BY 4.0 you are free to share and adapt these materials for any
+purpose, provided you give appropriate credit, provide a link to the
+license, and indicate if changes were made.
+
+The MIT License in the project root applies to the Prelegal project code
+and does not override the license of the templates in this directory.
