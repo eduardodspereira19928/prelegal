@@ -25,6 +25,7 @@ pnpm-debug.log*
 
 # Dependencies & build output
 node_modules/
+.angular/
 dist/
 build/
 out/

@@ -1,0 +1,20 @@
+<div class="preview-toolbar">
+  <div class="tabs" role="tablist" aria-label="Document preview">
+    @for (tab of tabs; track tab.id) {
+      <button
+        type="button"
+        role="tab"
+        class="tab"
+        [class.active]="activeTab() === tab.id"
+        [attr.aria-selected]="activeTab() === tab.id"
+        (click)="selectTab(tab.id)"
+      >
+        {{ tab.label }}
+      </button>
+    }
+  </div>
+</div>
+
+<article class="paper" aria-label="Mutual NDA preview">
+  <div class="document" [innerHTML]="html()"></div>
+</article>
