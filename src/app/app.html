@@ -1,0 +1,67 @@
+<header class="topbar">
+  <div class="brand">
+    <span class="brand-mark" aria-hidden="true">§</span>
+    <div>
+      <h1>PreLegal</h1>
+      <p>Mutual NDA Creator</p>
+    </div>
+  </div>
+  <span class="badge">Prototype · KAN-1</span>
+</header>
+
+<main class="layout">
+  <section class="panel form-panel" aria-label="Agreement form">
+    <header class="panel-header">
+      <div>
+        <h2>Mutual Non-Disclosure Agreement</h2>
+        <p>Fill in the key information below. The document on the right updates as you type.</p>
+      </div>
+    </header>
+    <app-nda-form (detailsChange)="onDetailsChange($event)" (validityChange)="onValidityChange($event)" />
+  </section>
+
+  <section class="panel preview-panel" aria-label="Document preview">
+    <header class="panel-header preview-header">
+      <div>
+        <h2>Document Preview</h2>
+        <p>Completed Mutual NDA based on the Common Paper standard terms.</p>
+      </div>
+      <div class="download-actions">
+        <button type="button" class="btn btn-primary" [disabled]="!canDownload()" (click)="downloadPdf()">
+          Download PDF
+        </button>
+        <button type="button" class="btn btn-secondary" [disabled]="!canDownload()" (click)="downloadMarkdown()">
+          Download Markdown
+        </button>
+      </div>
+    </header>
+
+    @if (loadError()) {
+      <div class="notice notice-error" role="alert">
+        Unable to load the Mutual NDA templates. Make sure the <code>templates/</code> folder is served.
+      </div>
+    } @else if (templates() === null) {
+      <div class="notice">Loading templates…</div>
+    } @else if (document(); as doc) {
+      @if (downloadMessage(); as message) {
+        <div class="notice notice-success" role="status">{{ message }}</div>
+      }
+      @if (!isValid()) {
+        <div class="notice">
+          Complete the required fields <strong>(Purpose, Governing Law, Jurisdiction and both parties' details)</strong> to
+          enable downloads.
+        </div>
+      }
+      <app-nda-preview [document]="doc" />
+    }
+  </section>
+</main>
+
+<footer class="footer">
+  <p>
+    Mutual NDA template from
+    <a href="https://commonpaper.com/standards/mutual-nda/1.1/" target="_blank" rel="noopener noreferrer">Common Paper</a>,
+    licensed under <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>.
+    PreLegal is not a law firm and does not provide legal advice.
+  </p>
+</footer>

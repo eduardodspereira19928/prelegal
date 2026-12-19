@@ -1,0 +1,209 @@
+<form class="nda-form" [formGroup]="form" novalidate (ngSubmit)="$event.preventDefault()">
+  <div class="form-actions">
+    <button type="button" class="btn btn-ghost" (click)="loadSample()">Load sample data</button>
+    <button type="button" class="btn btn-ghost" (click)="reset()">Clear form</button>
+  </div>
+
+  <fieldset class="section">
+    <legend>
+      <span class="step">1</span>
+      Agreement Details
+    </legend>
+
+    <div class="field">
+      <label for="purpose">Purpose</label>
+      <span class="hint">How Confidential Information may be used</span>
+      <textarea
+        id="purpose"
+        formControlName="purpose"
+        rows="3"
+        placeholder="e.g. Evaluating whether to enter into a business relationship with the other party."
+      ></textarea>
+      @if (isInvalid('purpose')) {
+        <p class="error">Please describe the purpose (at least 10 characters).</p>
+      }
+    </div>
+
+    <div class="grid-2">
+      <div class="field">
+        <label for="effectiveDate">Effective Date</label>
+        <input id="effectiveDate" type="date" formControlName="effectiveDate" />
+        @if (isInvalid('effectiveDate')) {
+          <p class="error">An effective date is required.</p>
+        }
+      </div>
+
+      <div class="field">
+        <label for="governingLaw">Governing Law</label>
+        <span class="hint">State whose laws govern the agreement</span>
+        <input id="governingLaw" type="text" formControlName="governingLaw" placeholder="e.g. Delaware" />
+        @if (isInvalid('governingLaw')) {
+          <p class="error">Governing law is required.</p>
+        }
+      </div>
+    </div>
+
+    <div class="field">
+      <label for="jurisdiction">Jurisdiction</label>
+      <span class="hint">City or county and state, e.g. “New Castle, DE”</span>
+      <input id="jurisdiction" type="text" formControlName="jurisdiction" placeholder="e.g. New Castle, DE" />
+      @if (isInvalid('jurisdiction')) {
+        <p class="error">Jurisdiction is required.</p>
+      }
+    </div>
+
+    <div class="field">
+      <span class="label">MNDA Term</span>
+      <span class="hint">The length of this MNDA</span>
+      <div class="choice-list">
+        <label class="choice">
+          <input type="radio" formControlName="mndaTermType" value="expires" />
+          <span>Expires after</span>
+          <input
+            class="year-input"
+            type="number"
+            min="1"
+            max="100"
+            formControlName="mndaTermYears"
+            aria-label="MNDA term in years"
+            [attr.disabled]="mndaTermType === 'untilTerminated' ? '' : null"
+          />
+          <span>year(s) from the Effective Date</span>
+        </label>
+        <label class="choice">
+          <input type="radio" formControlName="mndaTermType" value="untilTerminated" />
+          <span>Continues until terminated in accordance with the terms of the MNDA</span>
+        </label>
+      </div>
+      @if (mndaTermType === 'expires' && mndaTermYearsInvalid) {
+        <p class="error">Enter a whole number of years between 1 and 100.</p>
+      }
+    </div>
+
+    <div class="field">
+      <span class="label">Term of Confidentiality</span>
+      <span class="hint">How long Confidential Information is protected</span>
+      <div class="choice-list">
+        <label class="choice">
+          <input type="radio" formControlName="confidentialityTermType" value="years" />
+          <input
+            class="year-input"
+            type="number"
+            min="1"
+            max="100"
+            formControlName="confidentialityYears"
+            aria-label="Confidentiality term in years"
+            [attr.disabled]="confidentialityTermType === 'perpetuity' ? '' : null"
+          />
+          <span>year(s) from the Effective Date (trade secrets until no longer a trade secret)</span>
+        </label>
+        <label class="choice">
+          <input type="radio" formControlName="confidentialityTermType" value="perpetuity" />
+          <span>In perpetuity</span>
+        </label>
+      </div>
+      @if (confidentialityTermType === 'years' && confidentialityYearsInvalid) {
+        <p class="error">Enter a whole number of years between 1 and 100.</p>
+      }
+    </div>
+
+    <div class="field">
+      <label for="modifications">MNDA Modifications</label>
+      <span class="hint">List any modifications to the MNDA</span>
+      <textarea
+        id="modifications"
+        formControlName="modifications"
+        rows="2"
+        placeholder="None"
+      ></textarea>
+    </div>
+  </fieldset>
+
+  <fieldset class="section" formGroupName="party1">
+    <legend>
+      <span class="step">2</span>
+      Party 1
+    </legend>
+    <div class="grid-2">
+      <div class="field">
+        <label for="p1-printName">Print Name</label>
+        <input id="p1-printName" type="text" formControlName="printName" placeholder="Jane Doe" />
+        @if (isInvalid('party1.printName')) {
+          <p class="error">Print name is required.</p>
+        }
+      </div>
+      <div class="field">
+        <label for="p1-signature">Signature</label>
+        <span class="hint">Type your full name to sign electronically</span>
+        <input id="p1-signature" type="text" formControlName="signature" placeholder="Jane Doe" />
+      </div>
+      <div class="field">
+        <label for="p1-title">Title</label>
+        <input id="p1-title" type="text" formControlName="title" placeholder="Chief Executive Officer" />
+      </div>
+      <div class="field">
+        <label for="p1-company">Company</label>
+        <input id="p1-company" type="text" formControlName="company" placeholder="Acme Corp" />
+        @if (isInvalid('party1.company')) {
+          <p class="error">Company is required.</p>
+        }
+      </div>
+      <div class="field">
+        <label for="p1-notice">Notice Address</label>
+        <span class="hint">Email or postal address</span>
+        <input id="p1-notice" type="text" formControlName="noticeAddress" placeholder="jane@acme.com" />
+        @if (isInvalid('party1.noticeAddress')) {
+          <p class="error">Notice address is required.</p>
+        }
+      </div>
+      <div class="field">
+        <label for="p1-date">Date</label>
+        <input id="p1-date" type="date" formControlName="date" />
+      </div>
+    </div>
+  </fieldset>
+
+  <fieldset class="section" formGroupName="party2">
+    <legend>
+      <span class="step">3</span>
+      Party 2
+    </legend>
+    <div class="grid-2">
+      <div class="field">
+        <label for="p2-printName">Print Name</label>
+        <input id="p2-printName" type="text" formControlName="printName" placeholder="John Smith" />
+        @if (isInvalid('party2.printName')) {
+          <p class="error">Print name is required.</p>
+        }
+      </div>
+      <div class="field">
+        <label for="p2-signature">Signature</label>
+        <span class="hint">Type your full name to sign electronically</span>
+        <input id="p2-signature" type="text" formControlName="signature" placeholder="John Smith" />
+      </div>
+      <div class="field">
+        <label for="p2-title">Title</label>
+        <input id="p2-title" type="text" formControlName="title" placeholder="Chief Operating Officer" />
+      </div>
+      <div class="field">
+        <label for="p2-company">Company</label>
+        <input id="p2-company" type="text" formControlName="company" placeholder="Globex Inc" />
+        @if (isInvalid('party2.company')) {
+          <p class="error">Company is required.</p>
+        }
+      </div>
+      <div class="field">
+        <label for="p2-notice">Notice Address</label>
+        <span class="hint">Email or postal address</span>
+        <input id="p2-notice" type="text" formControlName="noticeAddress" placeholder="legal@globex.com" />
+        @if (isInvalid('party2.noticeAddress')) {
+          <p class="error">Notice address is required.</p>
+        }
+      </div>
+      <div class="field">
+        <label for="p2-date">Date</label>
+        <input id="p2-date" type="date" formControlName="date" />
+      </div>
+    </div>
+  </fieldset>
+</form>
