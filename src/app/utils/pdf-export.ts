@@ -56,7 +56,8 @@ function plainText(tokens: Token[] | undefined, style: FontStyle = 'normal'): Te
           : [{ text: link.href, style, link: link.href }]),
       );
     } else if (token.type === 'escape' || token.type === 'text' || token.type === 'codespan') {
-      runs.push({ text: decodeEntities(token.text), style });
+      // Soft line breaks collapse to whitespace in HTML, as in the preview.
+      runs.push({ text: decodeEntities(token.text).replace(/\r?\n/g, ' '), style });
     } else if (token.type === 'br') {
       runs.push({ text: '\n', style });
     } else if (token.type === 'html') {
@@ -74,7 +75,7 @@ function plainText(tokens: Token[] | undefined, style: FontStyle = 'normal'): Te
     } else if ('tokens' in token && Array.isArray(token.tokens)) {
       runs.push(...plainText(token.tokens, style));
     } else if ('text' in token && typeof token.text === 'string') {
-      runs.push({ text: decodeEntities(token.text), style });
+      runs.push({ text: decodeEntities(token.text).replace(/\r?\n/g, ' '), style });
     }
   }
   return runs;
@@ -316,6 +317,85 @@ function drawCheckbox(ctx: PdfContext, x: number, y: number, checked: boolean): 
   }
 }
 
+function listBlockRuns(token: Token): TextRun[] {
+  if (token.type === 'text') {
+    const text = token as Tokens.Text;
+    return text.tokens
+      ? plainText(text.tokens)
+      : [{ text: decodeEntities(text.text).replace(/\r?\n/g, ' '), style: 'normal' }];
+  }
+  if (token.type === 'paragraph') {
+    return plainText((token as Tokens.Paragraph).tokens);
+  }
+  if (token.type === 'html') {
+    const html = token as Tokens.HTML;
+    const text = decodeEntities(html.text.replace(/<br\s*\/?>/gi, '\n').replace(/<[^>]*>/g, '')).trim();
+    return text ? [{ text, style: 'normal' }] : [];
+  }
+  if ('tokens' in token && Array.isArray(token.tokens)) {
+    return plainText(token.tokens);
+  }
+  if ('text' in token && typeof token.text === 'string') {
+    return [{ text: decodeEntities(token.text), style: 'normal' }];
+  }
+  return [];
+}
+
+function renderList(ctx: PdfContext, list: Tokens.List, indent: number): void {
+  const { doc } = ctx;
+  const bulletWidth = 24;
+  const start = typeof list.start === 'number' ? list.start : 1;
+
+  list.items.forEach((item, index) => {
+    const candidate = item as Tokens.ListItem & { task?: boolean; checked?: boolean };
+    const isTask = candidate.task === true;
+    // Align checkboxes with the checkbox glyph of non-task bullet lists.
+    const itemIndent = indent + (isTask ? 1.5 : 0);
+    const contentIndent = itemIndent + bulletWidth;
+
+    ensureSpace(ctx, 13.5);
+    if (isTask) {
+      drawCheckbox(ctx, ctx.marginX + itemIndent, ctx.y + 2, !!candidate.checked);
+    } else {
+      const marker = list.ordered ? `${start + index}.` : '•';
+      doc.setFont(PDF_FONT, list.ordered ? 'normal' : 'bold');
+      doc.setFontSize(10);
+      doc.setTextColor(...INK);
+      doc.text(marker, ctx.marginX + itemIndent, ctx.y, { baseline: 'top' });
+    }
+
+    let hasContent = false;
+    for (const child of item.tokens) {
+      if (child.type === 'checkbox' || child.type === 'space') {
+        continue;
+      }
+      if (child.type === 'list') {
+        // Common Paper terms nest their clause bodies in a sub-list under
+        // each section heading item.
+        ctx.y += 2;
+        renderList(ctx, child as Tokens.List, contentIndent);
+        hasContent = true;
+        continue;
+      }
+      if (child.type === 'paragraph' || child.type === 'text' || child.type === 'html') {
+        if (hasContent) {
+          ctx.y += 4;
+        }
+        writeRuns(ctx, listBlockRuns(child), { fontSize: 10, lineHeight: 13.5, indent: contentIndent });
+        hasContent = true;
+        continue;
+      }
+      if (hasContent) {
+        ctx.y += 4;
+      }
+      renderTokens(ctx, [child], contentIndent);
+      hasContent = true;
+    }
+    ctx.y += 3;
+  });
+  ctx.y += 6;
+}
+
 function renderTokens(ctx: PdfContext, tokens: Token[], indent = 0): void {
   const { doc } = ctx;
   for (const token of tokens) {
@@ -362,43 +442,9 @@ function renderTokens(ctx: PdfContext, tokens: Token[], indent = 0): void {
         ctx.y += isSignatureAttribution ? 4 : 9;
         break;
       }
-      case 'list': {
-        const list = token as Tokens.List;
-        const taskItem = (item: Tokens.ListItem) => {
-          const candidate = item as Tokens.ListItem & { task?: boolean; checked?: boolean };
-          return candidate.task === true;
-        };
-        list.items.forEach((item, index) => {
-          let listIndent = indent;
-          if (taskItem(item)) {
-            // Align checkboxes with the checkbox glyph of non-task bullet lists.
-            listIndent = indent + 1.5;
-          }
-          const itemRuns = plainText(item.tokens, 'normal');
-          const bulletWidth = 24;
-          ensureSpace(ctx, 13.5);
-          if (taskItem(item)) {
-            const checked = !!(item as Tokens.ListItem & { checked?: boolean }).checked;
-            drawCheckbox(ctx, ctx.marginX + listIndent, ctx.y + 2, checked);
-          } else {
-            const bullet = list.ordered
-              ? `${(typeof list.start === 'number' ? list.start : 1) + index}.`
-              : '•';
-            doc.setFont(PDF_FONT, list.ordered ? 'normal' : 'bold');
-            doc.setFontSize(10);
-            doc.setTextColor(17, 24, 39);
-            doc.text(bullet, ctx.marginX + listIndent, ctx.y, { baseline: 'top' });
-          }
-          writeRuns(ctx, itemRuns, {
-            fontSize: 10,
-            lineHeight: 13.5,
-            indent: listIndent + bulletWidth,
-          });
-          ctx.y += 3;
-        });
-        ctx.y += 6;
+      case 'list':
+        renderList(ctx, token as Tokens.List, indent);
         break;
-      }
       case 'table':
         renderTable(ctx, token as Tokens.Table);
         break;
@@ -443,7 +489,7 @@ function renderTokens(ctx: PdfContext, tokens: Token[], indent = 0): void {
         if (text.tokens) {
           writeRuns(ctx, plainText(text.tokens), { fontSize: 10, lineHeight: 13.5, indent });
         } else {
-          writeRuns(ctx, [{ text: decodeEntities(text.text), style: 'normal' }], {
+          writeRuns(ctx, [{ text: decodeEntities(text.text).replace(/\r?\n/g, ' '), style: 'normal' }], {
             fontSize: 10,
             lineHeight: 13.5,
             indent,
