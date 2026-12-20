@@ -15,6 +15,6 @@
   </div>
 </div>
 
-<article class="paper" aria-label="Mutual NDA preview">
+<article class="paper" [attr.aria-label]="title() + ' preview'">
   <div class="document" [innerHTML]="html()"></div>
 </article>

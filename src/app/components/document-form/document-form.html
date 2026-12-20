@@ -1,0 +1,126 @@
+<form class="nda-form" [formGroup]="form" novalidate (ngSubmit)="$event.preventDefault()">
+  <div class="form-actions">
+    <button type="button" class="btn btn-ghost" (click)="loadSample()">Load sample data</button>
+    <button type="button" class="btn btn-ghost" (click)="reset()">Clear form</button>
+  </div>
+
+  <div formGroupName="fields">
+    @for (section of sections; track section.title) {
+      <fieldset class="section">
+        <legend>
+          <span class="step">{{ $index + 1 }}</span>
+          {{ section.title }}
+        </legend>
+
+        @for (field of section.fields; track field.key) {
+          <div class="field">
+            <label [for]="field.key">{{ field.label }}</label>
+            @if (field.hint) {
+              <span class="hint">{{ field.hint }}</span>
+            }
+            @if (field.kind === 'textarea') {
+              <textarea
+                [id]="field.key"
+                [formControlName]="field.key"
+                rows="3"
+                [attr.placeholder]="field.placeholder ?? null"
+              ></textarea>
+            } @else if (field.kind === 'date') {
+              <input
+                [id]="field.key"
+                type="date"
+                [formControlName]="field.key"
+                [attr.placeholder]="field.placeholder ?? null"
+              />
+            } @else {
+              <input
+                [id]="field.key"
+                type="text"
+                [formControlName]="field.key"
+                [attr.placeholder]="field.placeholder ?? null"
+              />
+            }
+            @if (field.required && isInvalid('fields.' + field.key)) {
+              <p class="error">{{ field.label }} is required.</p>
+            }
+          </div>
+        }
+      </fieldset>
+    }
+  </div>
+
+  @if (definition.parties.length > 0) {
+    <div formGroupName="parties">
+      @for (party of definition.parties; track party.key) {
+        <fieldset class="section" [formGroupName]="party.key">
+          <legend>
+            <span class="step">{{ sections.length + $index + 1 }}</span>
+            {{ party.label }}
+          </legend>
+          <div class="grid-2">
+            <div class="field">
+              <label [for]="party.key + '-printName'">Print Name</label>
+              <input
+                [id]="party.key + '-printName'"
+                type="text"
+                formControlName="printName"
+                placeholder="Jane Doe"
+              />
+              @if (isInvalid('parties.' + party.key + '.printName')) {
+                <p class="error">Print name is required.</p>
+              }
+            </div>
+            <div class="field">
+              <label [for]="party.key + '-signature'">Signature</label>
+              <span class="hint">Type your full name to sign electronically</span>
+              <input
+                [id]="party.key + '-signature'"
+                type="text"
+                formControlName="signature"
+                placeholder="Jane Doe"
+              />
+            </div>
+            <div class="field">
+              <label [for]="party.key + '-title'">Title</label>
+              <input
+                [id]="party.key + '-title'"
+                type="text"
+                formControlName="title"
+                placeholder="Chief Executive Officer"
+              />
+            </div>
+            <div class="field">
+              <label [for]="party.key + '-company'">Company</label>
+              <input
+                [id]="party.key + '-company'"
+                type="text"
+                formControlName="company"
+                placeholder="Acme Corp"
+              />
+              @if (isInvalid('parties.' + party.key + '.company')) {
+                <p class="error">Company is required.</p>
+              }
+            </div>
+            <div class="field">
+              <label [for]="party.key + '-noticeAddress'">Notice Address</label>
+              <span class="hint">Email or postal address</span>
+              <input
+                [id]="party.key + '-noticeAddress'"
+                type="text"
+                formControlName="noticeAddress"
+                placeholder="legal@acme.example"
+              />
+              @if (isInvalid('parties.' + party.key + '.noticeAddress')) {
+                <p class="error">Notice address is required.</p>
+              }
+            </div>
+            <div class="field">
+              <label [for]="party.key + '-date'">Date</label>
+              <input [id]="party.key + '-date'" type="date" formControlName="date" />
+            </div>
+          </div>
+        </fieldset>
+      }
+    </div>
+  }
+</form>

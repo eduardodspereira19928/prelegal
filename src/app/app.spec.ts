@@ -135,4 +135,84 @@ describe('App', () => {
     expect(preview.textContent).toContain('Standard Terms');
     expect(preview.textContent).not.toContain('Cover Page');
   });
+
+  it('lists all supported document types in the picker', () => {
+    const compiled = fixture.nativeElement as HTMLElement;
+    const options = Array.from(compiled.querySelectorAll<HTMLOptionElement>('#document-type option'));
+    expect(options.length).toBe(11);
+    expect(options.map((option) => option.textContent?.trim())).toContain('Cloud Service Agreement');
+    expect(options.map((option) => option.textContent?.trim())).toContain('AI Addendum');
+  });
+
+  it('switches to another document type, renders its preview, and enables downloads', () => {
+    const compiled = fixture.nativeElement as HTMLElement;
+    const select = compiled.querySelector('#document-type') as HTMLSelectElement;
+    select.value = 'cloud-service-agreement';
+    select.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+
+    const templateReq = httpMock.expectOne('templates/cloud-service-agreement.md');
+    templateReq.flush(CLOUD_SERVICE_AGREEMENT_TEMPLATE);
+    fixture.detectChanges();
+    fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(compiled.querySelector('app-document-form')).toBeTruthy();
+    expect(compiled.querySelector('app-nda-form')).toBeFalsy();
+
+    const downloadButtons = () =>
+      Array.from(compiled.querySelectorAll('.download-actions button')) as HTMLButtonElement[];
+    expect(downloadButtons().every((button) => button.disabled)).toBe(true);
+
+    const sampleButton = Array.from(compiled.querySelectorAll('button')).find((button) =>
+      button.textContent?.includes('Load sample data'),
+    );
+    expect(sampleButton).toBeTruthy();
+    sampleButton!.click();
+    fixture.detectChanges();
+
+    const preview = compiled.querySelector('app-nda-preview') as HTMLElement;
+    expect(preview.textContent).toContain('Cloud Service Agreement');
+    expect(preview.textContent).toContain('Acme Corp');
+    expect(preview.textContent).toContain('Globex Inc');
+    expect(preview.textContent).toContain(
+      'During the 12 months from the Effective Date, Globex Inc may access and use the Cloud Service',
+    );
+    expect(preview.textContent).toContain('Acme Corp\'s support');
+    expect(downloadButtons().every((button) => !button.disabled)).toBe(true);
+
+    const tabs = Array.from(compiled.querySelectorAll('.tabs button')) as HTMLButtonElement[];
+    tabs[2].click();
+    fixture.detectChanges();
+    const updatedPreview = compiled.querySelector('app-nda-preview') as HTMLElement;
+    expect(updatedPreview.textContent).not.toContain('Subscription Period');
+    expect(updatedPreview.textContent).not.toContain('coverpage_link');
+    expect(updatedPreview.textContent).not.toContain('orderform_link');
+  });
+
+  it('returns to the Mutual NDA creator without reloading its templates', () => {
+    const compiled = fixture.nativeElement as HTMLElement;
+    const select = compiled.querySelector('#document-type') as HTMLSelectElement;
+    select.value = 'ai-addendum';
+    select.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+    httpMock.expectOne('templates/ai-addendum.md').flush('# AI Addendum\n\n<span class="coverpage_link">Provider</span> may not Train.');
+    fixture.detectChanges();
+
+    select.value = 'mutual-nda';
+    select.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+
+    httpMock.expectNone('templates/mutual-nda-cover-page.md');
+    httpMock.expectNone('templates/mutual-nda.md');
+    expect(compiled.querySelector('app-nda-form')).toBeTruthy();
+    expect(compiled.querySelector('app-nda-preview')).toBeTruthy();
+  });
 });
+
+const CLOUD_SERVICE_AGREEMENT_TEMPLATE = `# Cloud Service Agreement
+
+1. During the <span class="orderform_link">Subscription Period</span>, <span class="coverpage_link">Customer</span> may access and use the Cloud Service and <span class="coverpage_link">Provider's</span> support under the <span class="keyterms_link">DPA</span>.
+2. The <span class="keyterms_link">Governing Law</span> governs this Agreement and the parties submit to the <span class="keyterms_link">Chosen Courts</span>.
+3. Each party's liability is capped at <span class="keyterms_link">General Cap Amount</span>.
+`;
