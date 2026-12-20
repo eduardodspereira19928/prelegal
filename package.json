@@ -3,12 +3,20 @@
   "version": "0.0.0",
   "scripts": {
     "ng": "ng",
-    "start": "ng serve",
+    "start": "node scripts/start.mjs",
+    "dev": "node scripts/dev.mjs",
+    "stop": "node scripts/stop.mjs",
+    "start:api": "node server/index.ts",
+    "serve": "ng serve --proxy-config proxy.conf.json",
     "build": "ng build",
     "watch": "ng build --watch --configuration development",
-    "test": "ng test"
+    "test": "ng test --watch=false",
+    "test:server": "node --test server/app.test.ts scripts/process-manager.test.mjs",
+    "test:all": "npm run test && npm run test:server",
+    "typecheck:server": "tsc -p tsconfig.server.json"
   },
   "private": true,
+  "type": "module",
   "packageManager": "npm@11.21.3",
   "dependencies": {
     "@angular/common": "^22.3.0",
@@ -17,6 +25,7 @@
     "@angular/forms": "^22.3.0",
     "@angular/platform-browser": "^22.3.0",
     "@angular/router": "^22.3.0",
+    "express": "^5.3.0",
     "jspdf": "^4.2.1",
     "marked": "^18.4.2",
     "rxjs": "~7.8.0",
@@ -26,6 +35,7 @@
     "@angular/build": "^22.3.2",
     "@angular/cli": "^22.3.2",
     "@angular/compiler-cli": "^22.3.0",
+    "@types/express": "^5.0.6",
     "@types/node": "^26.6.12",
     "jsdom": "^31.0.0",
     "prettier": "^3.8.1",
