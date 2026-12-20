@@ -20,12 +20,14 @@ The project must be developed with Angular version 22 or above.
 
 ## Current implementation status
 
-**Stage:** V1 technical foundation is in place (KAN-5). The only working product feature is the Mutual NDA creator (KAN-1); the remaining catalogued document types are not implemented yet (KAN-6).
+**Stage:** V1 technical foundation is in place (KAN-5). All 12 catalogued document types are supported (KAN-6): the Mutual NDA has its dedicated creator (KAN-1), and the other 10 agreements use a schema-driven form and builder.
 
 ### Frontend (`src/`, Angular 22)
-- Single-page Mutual NDA creator: reactive form with validation for all Mutual NDA fields, "Load sample data" action, and a tabbed live preview (Cover Page / Full Document / Standard Terms).
+- Single-page legal document creator with a document type picker for all catalogued agreements.
+- Mutual NDA: reactive form with validation for all Mutual NDA fields, "Load sample data" action, and a tabbed live preview (Cover Page / Full Document / Standard Terms).
+- Other 10 agreements: schema-driven form (`src/app/models/document-catalog.ts`) rendered by `DocumentForm`, generating a cover page with key terms and signatures and substituting the Common Paper `<span class="*_link">` variables in the standard terms (`src/app/utils/document-builder.ts`).
 - Downloads the generated document as Markdown and PDF (jsPDF); download buttons stay disabled until the form is valid.
-- Loads the Mutual NDA templates from the static `templates/` assets (`src/app/services/nda-templates.service.ts`), **not** from the backend API.
+- Loads the templates from the static `templates/` assets (`src/app/services/nda-templates.service.ts`, `src/app/services/document-templates.service.ts`), **not** from the backend API.
 - No routing; the app has a single screen. No document saving or listing UI.
 
 ### Backend (`server/`, Express 5, TypeScript run directly by Node.js)
@@ -42,7 +44,7 @@ The project must be developed with Angular version 22 or above.
 
 ### Templates and catalog
 - `catalog.json` indexes 12 Common Paper markdown templates in `templates/` (Mutual NDA Standard Terms + Cover Page, CSA, SLA, DPA, Design Partner Agreement, PSA, Partnership Agreement, BAA, Software License Agreement, Pilot Agreement, AI Addendum).
-- Only the two Mutual NDA files are wired into the app; the other templates are available through the API/static assets but have no form or builder.
+- All 12 templates are wired into the app; each generic agreement's cover page is generated from the form inputs and its standard terms have the variable tokens filled in.
 
 ### Run scripts and configuration
 - `npm start` / `npm stop` — production-style stack: API + built web app on <http://127.0.0.1:3000> (builds the frontend if no build exists; `-- --rebuild` forces it).
@@ -52,13 +54,12 @@ The project must be developed with Angular version 22 or above.
 - Requires Node.js 26+ (or 24.15+).
 
 ### Tests
-- `npm test` — Angular unit tests (Vitest): 14 tests across 3 files.
+- `npm test` — Angular unit tests (Vitest): builder, form, preview, PDF export, and app integration tests.
 - `npm run test:server` — backend and script tests (Node test runner): 17 tests.
 - `npm run test:all` — runs both suites.
 - `npm run typecheck:server` — type-checks the backend with `tsc`.
 
 ### Not implemented yet
 - Persisting, listing, or resuming drafts through the backend (the `documents` table has no API).
-- Creators, forms, and exports for the other 11 catalogued document types.
 - The frontend consuming `/api/catalog` or `/api/templates/:filename` instead of static assets.
 - User accounts, authentication, and production database hardening (SQLite is temporary for V1).

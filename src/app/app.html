@@ -3,64 +3,128 @@
     <span class="brand-mark" aria-hidden="true">§</span>
     <div>
       <h1>PreLegal</h1>
-      <p>Mutual NDA Creator</p>
+      <p>Legal Document Creator</p>
     </div>
   </div>
-  <span class="badge">Prototype · KAN-1</span>
+  <span class="badge">Prototype · KAN-6</span>
 </header>
 
 <main class="layout">
-  <section class="panel form-panel" aria-label="Agreement form">
+  <section class="panel form-panel" aria-label="Document form">
     <header class="panel-header">
       <div>
-        <h2>Mutual Non-Disclosure Agreement</h2>
-        <p>Fill in the key information below. The document on the right updates as you type.</p>
+        <h2>Create a Legal Document</h2>
+        <p>Choose a document type, fill in the key information, and the document on the right updates as you type.</p>
       </div>
     </header>
-    <app-nda-form (detailsChange)="onDetailsChange($event)" (validityChange)="onValidityChange($event)" />
+
+    <div class="document-picker">
+      <label for="document-type">Document type</label>
+      <select
+        id="document-type"
+        class="document-select"
+        [value]="selectedId()"
+        (change)="selectDocument($any($event.target).value)"
+      >
+        @for (definition of definitions; track definition.id) {
+          <option [value]="definition.id" [selected]="definition.id === selectedId()">
+            {{ definition.title }}
+          </option>
+        }
+      </select>
+      <p class="document-description">{{ selectedDefinition().description }}</p>
+    </div>
+
+    @if (isNda()) {
+      <app-nda-form
+        (detailsChange)="onDetailsChange($event)"
+        (validityChange)="onValidityChange($event)"
+      />
+    } @else {
+      <!-- Recreate the form whenever the selected document type changes. -->
+      @for (definition of [selectedDefinition()]; track definition.id) {
+        <app-document-form
+          [definition]="definition"
+          (valueChange)="onGenericValueChange($event)"
+          (validityChange)="onGenericValidityChange($event)"
+        />
+      }
+    }
   </section>
 
   <section class="panel preview-panel" aria-label="Document preview">
     <header class="panel-header preview-header">
       <div>
         <h2>Document Preview</h2>
-        <p>Completed Mutual NDA based on the Common Paper standard terms.</p>
+        <p>Completed {{ selectedDefinition().title }} based on the Common Paper standard terms.</p>
       </div>
       <div class="download-actions">
-        <button type="button" class="btn btn-primary" [disabled]="!canDownload()" (click)="downloadPdf()">
+        <button
+          type="button"
+          class="btn btn-primary"
+          [disabled]="!canDownload()"
+          (click)="downloadPdf()"
+        >
           Download PDF
         </button>
-        <button type="button" class="btn btn-secondary" [disabled]="!canDownload()" (click)="downloadMarkdown()">
+        <button
+          type="button"
+          class="btn btn-secondary"
+          [disabled]="!canDownload()"
+          (click)="downloadMarkdown()"
+        >
           Download Markdown
         </button>
       </div>
     </header>
 
-    @if (loadError()) {
-      <div class="notice notice-error" role="alert">
-        Unable to load the Mutual NDA templates. Make sure the <code>templates/</code> folder is served.
-      </div>
-    } @else if (templates() === null) {
-      <div class="notice">Loading templates…</div>
-    } @else if (document(); as doc) {
-      @if (downloadMessage(); as message) {
-        <div class="notice notice-success" role="status">{{ message }}</div>
-      }
-      @if (!isValid()) {
-        <div class="notice">
-          Complete the required fields <strong>(Purpose, Governing Law, Jurisdiction and both parties' details)</strong> to
-          enable downloads.
+    @if (isNda()) {
+      @if (loadError()) {
+        <div class="notice notice-error" role="alert">
+          Unable to load the Mutual NDA templates. Make sure the <code>templates/</code> folder is served.
         </div>
+      } @else if (templates() === null) {
+        <div class="notice">Loading templates…</div>
+      } @else if (document(); as doc) {
+        @if (downloadMessage(); as message) {
+          <div class="notice notice-success" role="status">{{ message }}</div>
+        }
+        @if (!isValid()) {
+          <div class="notice">
+            Complete the required fields
+            <strong>(Purpose, Governing Law, Jurisdiction and both parties' details)</strong> to enable
+            downloads.
+          </div>
+        }
+        <app-nda-preview [document]="doc" [title]="selectedDefinition().title" />
       }
-      <app-nda-preview [document]="doc" />
+    } @else {
+      @if (genericLoadError()) {
+        <div class="notice notice-error" role="alert">
+          Unable to load the {{ selectedDefinition().title }} template. Make sure the
+          <code>templates/</code> folder is served.
+        </div>
+      } @else if (genericTemplate() === null) {
+        <div class="notice">Loading template…</div>
+      } @else if (document(); as doc) {
+        @if (downloadMessage(); as message) {
+          <div class="notice notice-success" role="status">{{ message }}</div>
+        }
+        @if (!genericValid()) {
+          <div class="notice">
+            Complete all required fields and both parties' details to enable downloads.
+          </div>
+        }
+        <app-nda-preview [document]="doc" [title]="selectedDefinition().title" />
+      }
     }
   </section>
 </main>
 
 <footer class="footer">
   <p>
-    Mutual NDA template from
-    <a href="https://commonpaper.com/standards/mutual-nda/1.1/" target="_blank" rel="noopener noreferrer">Common Paper</a>,
+    Legal document templates from
+    <a href="https://commonpaper.com/standards/" target="_blank" rel="noopener noreferrer">Common Paper</a>,
     licensed under <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>.
     PreLegal is not a law firm and does not provide legal advice.
   </p>

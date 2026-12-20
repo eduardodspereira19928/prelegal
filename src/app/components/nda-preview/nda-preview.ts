@@ -8,7 +8,7 @@ import {
   signal,
 } from '@angular/core';
 import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
-import { NdaMarkdown } from '../../models/nda';
+import { DocumentMarkdown } from '../../models/document';
 import { MarkdownService } from '../../services/markdown.service';
 
 type PreviewTab = 'document' | 'cover' | 'terms';
@@ -27,7 +27,8 @@ export class NdaPreview {
   private readonly markdown = inject(MarkdownService);
   private readonly sanitizer = inject(DomSanitizer);
 
-  readonly document = input.required<NdaMarkdown>();
+  readonly document = input.required<DocumentMarkdown>();
+  readonly title = input<string>('Document');
   readonly activeTab = signal<PreviewTab>('document');
 
   readonly tabs: Array<{ id: PreviewTab; label: string }> = [
