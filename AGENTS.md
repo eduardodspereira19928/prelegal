@@ -20,13 +20,13 @@ The project must be developed with Angular version 22 or above.
 
 ## Current implementation status
 
-**Stage:** V1 technical foundation is in place (KAN-5). All 12 catalogued document types are supported (KAN-6): the Mutual NDA has its dedicated creator (KAN-1), and the other 10 agreements use a schema-driven form and builder.
+**Stage:** V1 complete. The technical foundation is in place (KAN-5), the Mutual NDA creator (KAN-1) works, and all 12 catalogued document types are supported (KAN-6): the Mutual NDA has its dedicated creator, and the other 10 agreements use a schema-driven form and builder. The PDF export renders all document types end-to-end (cover page, standard terms, nested clause lists, tables, and code blocks).
 
 ### Frontend (`src/`, Angular 22)
 - Single-page legal document creator with a document type picker for all catalogued agreements.
 - Mutual NDA: reactive form with validation for all Mutual NDA fields, "Load sample data" action, and a tabbed live preview (Cover Page / Full Document / Standard Terms).
 - Other 10 agreements: schema-driven form (`src/app/models/document-catalog.ts`) rendered by `DocumentForm`, generating a cover page with key terms and signatures and substituting the Common Paper `<span class="*_link">` variables in the standard terms (`src/app/utils/document-builder.ts`).
-- Downloads the generated document as Markdown and PDF (jsPDF); download buttons stay disabled until the form is valid.
+- Downloads the generated document as Markdown and PDF (jsPDF, `src/app/utils/pdf-export.ts`); download buttons stay disabled until the form is valid. The PDF mirrors the preview styling (serif Times font, uppercase headings, table styling) and sanitizes characters not encodable by the built-in fonts.
 - Loads the templates from the static `templates/` assets (`src/app/services/nda-templates.service.ts`, `src/app/services/document-templates.service.ts`), **not** from the backend API.
 - No routing; the app has a single screen. No document saving or listing UI.
 
@@ -40,7 +40,7 @@ The project must be developed with Angular version 22 or above.
 ### Database (`server/db.ts`, SQLite via `node:sqlite`)
 - Temporary V1 database at `data/prelegal.db` (created on first start, WAL mode, gitignored).
 - Versioned migrations table and an initial `documents` table (`draft` / `completed`, timestamps).
-- The `documents` table is not yet exposed or used by any feature — documents are generated client-side and not persisted.
+- The `documents` table is not exposed or used by any feature — documents are generated client-side and not persisted.
 
 ### Templates and catalog
 - `catalog.json` indexes 12 Common Paper markdown templates in `templates/` (Mutual NDA Standard Terms + Cover Page, CSA, SLA, DPA, Design Partner Agreement, PSA, Partnership Agreement, BAA, Software License Agreement, Pilot Agreement, AI Addendum).
@@ -54,12 +54,12 @@ The project must be developed with Angular version 22 or above.
 - Requires Node.js 26+ (or 24.15+).
 
 ### Tests
-- `npm test` — Angular unit tests (Vitest): builder, form, preview, PDF export, and app integration tests.
+- `npm test` — Angular unit tests (Vitest): 43 tests across 5 files (builders, form, preview, PDF export, and app integration).
 - `npm run test:server` — backend and script tests (Node test runner): 17 tests.
 - `npm run test:all` — runs both suites.
 - `npm run typecheck:server` — type-checks the backend with `tsc`.
 
-### Not implemented yet
+### Out of scope for V1 (possible future work)
 - Persisting, listing, or resuming drafts through the backend (the `documents` table has no API).
 - The frontend consuming `/api/catalog` or `/api/templates/:filename` instead of static assets.
 - User accounts, authentication, and production database hardening (SQLite is temporary for V1).
