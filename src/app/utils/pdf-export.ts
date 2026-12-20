@@ -26,6 +26,14 @@ const PAGE_MARGIN_X = 56;
 const PAGE_MARGIN_TOP = 56;
 const PAGE_MARGIN_BOTTOM = 56;
 
+// Matches the serif font stack used by the on-screen document preview.
+const PDF_FONT = 'times';
+const INK: [number, number, number] = [17, 24, 39];
+const LINK_COLOR: [number, number, number] = [30, 64, 175];
+const TABLE_BORDER: [number, number, number] = [209, 213, 219];
+const TABLE_HEADER_FILL: [number, number, number] = [243, 244, 246];
+const TABLE_LABEL_FILL: [number, number, number] = [249, 250, 251];
+
 function plainText(tokens: Token[] | undefined, style: FontStyle = 'normal'): TextRun[] {
   if (!tokens) {
     return [];
@@ -51,6 +59,16 @@ function plainText(tokens: Token[] | undefined, style: FontStyle = 'normal'): Te
       runs.push({ text: decodeEntities(token.text), style });
     } else if (token.type === 'br') {
       runs.push({ text: '\n', style });
+    } else if (token.type === 'html') {
+      // Inline HTML spans (e.g. <span class="header_2">) render as their text
+      // content in the preview; keep only that text in the PDF.
+      const html = token as Tokens.HTML;
+      const text = decodeEntities(
+        html.text.replace(/<br\s*\/?>/gi, '\n').replace(/<[^>]*>/g, ''),
+      );
+      if (text) {
+        runs.push({ text, style });
+      }
     } else if (token.type === 'del') {
       runs.push(...plainText((token as Tokens.Del).tokens, style));
     } else if ('tokens' in token && Array.isArray(token.tokens)) {
@@ -122,17 +140,17 @@ function writeRuns(
       x = ctx.marginX + indent + (width - lineWidth) / 2;
     }
     for (const piece of line) {
-      doc.setFont('helvetica', piece.style);
+      doc.setFont(PDF_FONT, piece.style);
       const isLink = !!piece.link;
       if (isLink) {
-        doc.setTextColor(30, 64, 175);
+        doc.setTextColor(...LINK_COLOR);
       } else {
-        doc.setTextColor(17, 24, 39);
+        doc.setTextColor(...INK);
       }
       doc.text(piece.text, x, ctx.y, { baseline: 'top' });
       const pieceWidth = doc.getTextWidth(piece.text);
       if (isLink) {
-        doc.setDrawColor(30, 64, 175);
+        doc.setDrawColor(...LINK_COLOR);
         doc.setLineWidth(0.4);
         doc.line(x, ctx.y + options.fontSize * 0.95, x + pieceWidth, ctx.y + options.fontSize * 0.95);
       }
@@ -150,7 +168,7 @@ function writeRuns(
     }
     if (chunk.text.trim().length === 0) {
       if (line.length > 0) {
-        doc.setFont('helvetica', chunk.style);
+        doc.setFont(PDF_FONT, chunk.style);
         const spaceWidth = doc.getTextWidth(chunk.text);
         if (lineWidth + spaceWidth <= width) {
           line.push({ text: chunk.text, style: chunk.style, width: spaceWidth });
@@ -159,7 +177,7 @@ function writeRuns(
       }
       continue;
     }
-    doc.setFont('helvetica', chunk.style);
+    doc.setFont(PDF_FONT, chunk.style);
     const chunkWidth = doc.getTextWidth(chunk.text);
     if (line.length > 0 && lineWidth + chunkWidth > width) {
       flush();
@@ -168,7 +186,7 @@ function writeRuns(
       // Break an overly long word character by character.
       let current = '';
       for (const char of chunk.text) {
-        doc.setFont('helvetica', chunk.style);
+        doc.setFont(PDF_FONT, chunk.style);
         if (current && doc.getTextWidth(current + char) > width) {
           line.push({ text: current, style: chunk.style, link: chunk.link, width: doc.getTextWidth(current) });
           lineWidth += doc.getTextWidth(current);
@@ -179,7 +197,7 @@ function writeRuns(
         }
       }
       if (current) {
-        doc.setFont('helvetica', chunk.style);
+        doc.setFont(PDF_FONT, chunk.style);
         const currentWidth = doc.getTextWidth(current);
         line.push({ text: current, style: chunk.style, link: chunk.link, width: currentWidth });
         lineWidth += currentWidth;
@@ -195,40 +213,57 @@ function writeRuns(
 function renderTable(ctx: PdfContext, token: Tokens.Table): void {
   const { doc } = ctx;
   const columnCount = token.header.length;
-  const labelWidth = columnCount === 3 ? ctx.maxWidth * 0.28 : ctx.maxWidth / columnCount;
+  // The preview gives the first (label) column a fixed 28% width.
+  const labelWidth = columnCount > 1 ? ctx.maxWidth * 0.28 : ctx.maxWidth;
   const valueWidth =
     columnCount > 1 ? (ctx.maxWidth - labelWidth) / (columnCount - 1) : labelWidth;
   const widths = token.header.map((_, index) => (index === 0 ? labelWidth : valueWidth));
 
-  interface RowLayout {
-    cells: string[][];
+  interface CellLayout {
+    lines: string[];
     style: FontStyle;
+    align: 'left' | 'center';
+    fill: [number, number, number];
+  }
+
+  interface RowLayout {
+    cells: CellLayout[];
     height: number;
-    fill?: [number, number, number];
   }
 
   const layoutRow = (
     cells: Tokens.TableCell[],
-    style: FontStyle,
-    fill?: [number, number, number],
+    options: { header: boolean },
   ): RowLayout => {
     doc.setFontSize(9.5);
-    const cellLines = cells.map((cell, index) => {
+    const cellLayouts: CellLayout[] = cells.map((cell, index) => {
+      // Header cells are bold; in body rows only the first (label) column is.
+      const style: FontStyle = options.header || index === 0 ? 'bold' : 'normal';
       const text = plainText(cell.tokens, style)
         .map((run) => run.text)
         .join('')
         .replace(/\s+/g, ' ')
         .trim();
-      doc.setFont('helvetica', style);
-      return doc.splitTextToSize(text, widths[index] - 12) as string[];
+      doc.setFont(PDF_FONT, style);
+      const fill = options.header
+        ? TABLE_HEADER_FILL
+        : index === 0
+          ? TABLE_LABEL_FILL
+          : ([255, 255, 255] as [number, number, number]);
+      return {
+        lines: doc.splitTextToSize(text, widths[index] - 12) as string[],
+        style,
+        align: options.header ? 'center' : index === 0 ? 'left' : 'center',
+        fill,
+      };
     });
-    const maxLines = Math.max(1, ...cellLines.map((lines) => lines.length));
-    return { cells: cellLines, style, height: maxLines * 12 + 10, fill };
+    const maxLines = Math.max(1, ...cellLayouts.map((cell) => cell.lines.length));
+    return { cells: cellLayouts, height: maxLines * 12 + 10 };
   };
 
   const rows: RowLayout[] = [
-    layoutRow(token.header, 'bold', [243, 244, 246]),
-    ...token.rows.map((row) => layoutRow(row, 'normal')),
+    layoutRow(token.header, { header: true }),
+    ...token.rows.map((row) => layoutRow(row, { header: false })),
   ];
 
   // Keep the whole table on one page when it fits on a single page.
@@ -239,25 +274,22 @@ function renderTable(ctx: PdfContext, token: Tokens.Table): void {
 
   const drawRow = (row: RowLayout) => {
     ensureSpace(ctx, row.height);
-    if (row.fill) {
-      doc.setFillColor(...row.fill);
-      doc.rect(ctx.marginX, ctx.y, ctx.maxWidth, row.height, 'F');
-    }
-    let x = ctx.marginX;
-    doc.setDrawColor(209, 213, 219);
+    doc.setDrawColor(...TABLE_BORDER);
     doc.setLineWidth(0.5);
-    row.cells.forEach((lines, index) => {
+    let x = ctx.marginX;
+    row.cells.forEach((cell, index) => {
       const cellWidth = widths[index];
-      // Border each cell individually so vertical lines separate the columns.
-      doc.rect(x, ctx.y, cellWidth, row.height);
-      doc.setFont('helvetica', row.style);
-      doc.setTextColor(17, 24, 39);
-      const align = index === 0 && columnCount === 3 ? 'left' : 'center';
-      lines.forEach((line, lineIndex) => {
-        const textX = align === 'left' ? x + 6 : x + cellWidth / 2;
+      // Fill and border each cell individually so the label column keeps its
+      // tint and vertical lines separate the columns.
+      doc.setFillColor(...cell.fill);
+      doc.rect(x, ctx.y, cellWidth, row.height, 'FD');
+      doc.setFont(PDF_FONT, cell.style);
+      doc.setTextColor(...INK);
+      cell.lines.forEach((line, lineIndex) => {
+        const textX = cell.align === 'left' ? x + 6 : x + cellWidth / 2;
         doc.text(line, textX, ctx.y + 6 + lineIndex * 12, {
           baseline: 'top',
-          align: align === 'left' ? 'left' : 'center',
+          align: cell.align,
         });
       });
       x += cellWidth;
@@ -296,12 +328,29 @@ function renderTokens(ctx: PdfContext, tokens: Token[], indent = 0): void {
         const fontSize = heading.depth === 1 ? 18 : heading.depth === 2 ? 14 : 12;
         ensureSpace(ctx, fontSize * 1.5);
         ctx.y += heading.depth === 1 ? 4 : 8;
-        writeRuns(ctx, plainText(heading.tokens, 'bold'), {
+        const runs = plainText(heading.tokens, 'bold');
+        // The preview renders h1/h2 in uppercase via CSS text-transform.
+        if (heading.depth <= 2) {
+          for (const run of runs) {
+            run.text = run.text.toUpperCase();
+          }
+        }
+        writeRuns(ctx, runs, {
           fontSize,
           lineHeight: fontSize * 1.35,
           indent,
+          align: heading.depth === 1 ? 'center' : 'left',
         });
-        ctx.y += heading.depth === 1 ? 6 : 2;
+        if (heading.depth === 1) {
+          // Mirror the preview's bottom rule under the document title.
+          ctx.y += 2;
+          doc.setDrawColor(...INK);
+          doc.setLineWidth(1.5);
+          doc.line(ctx.marginX, ctx.y, ctx.marginX + ctx.maxWidth, ctx.y);
+          ctx.y += 10;
+        } else {
+          ctx.y += 2;
+        }
         break;
       }
       case 'paragraph': {
@@ -335,7 +384,7 @@ function renderTokens(ctx: PdfContext, tokens: Token[], indent = 0): void {
             const bullet = list.ordered
               ? `${(typeof list.start === 'number' ? list.start : 1) + index}.`
               : '•';
-            doc.setFont('helvetica', list.ordered ? 'normal' : 'bold');
+            doc.setFont(PDF_FONT, list.ordered ? 'normal' : 'bold');
             doc.setFontSize(10);
             doc.setTextColor(17, 24, 39);
             doc.text(bullet, ctx.marginX + listIndent, ctx.y, { baseline: 'top' });
@@ -431,7 +480,7 @@ export function buildNdaPdf(markdown: string, title = 'Mutual Non-Disclosure Agr
   const pageCount = doc.getNumberOfPages();
   for (let page = 1; page <= pageCount; page++) {
     doc.setPage(page);
-    doc.setFont('helvetica', 'normal');
+    doc.setFont(PDF_FONT, 'normal');
     doc.setFontSize(8);
     doc.setTextColor(107, 114, 128);
     doc.text(

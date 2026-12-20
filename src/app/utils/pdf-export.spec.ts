@@ -49,4 +49,12 @@ describe('buildNdaPdf', () => {
     const header = String.fromCharCode(...new Uint8Array(output.slice(0, 5)));
     expect(header).toBe('%PDF-');
   });
+
+  it('uses the same serif font family as the document preview', () => {
+    const doc = buildNdaMarkdown(coverTemplate, termsTemplate, details);
+    const pdfText = buildNdaPdf(doc.combined).output();
+    // Times is jsPDF's built-in serif font, matching the preview's Georgia fallback.
+    expect(pdfText).toContain('/BaseFont /Times-Roman');
+    expect(pdfText).toContain('/BaseFont /Times-Bold');
+  });
 });
