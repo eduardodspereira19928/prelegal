@@ -124,6 +124,50 @@ describe('buildNdaPdf for catalogued document types', () => {
     },
   );
 
+  it('keeps spaces when drawing multi-word headings', () => {
+    const definition = nonNdaDefinitions.find(
+      (candidate) => candidate.id === 'professional-services-agreement',
+    )!;
+    const template = readFileSync(
+      resolve(process.cwd(), 'templates', definition.catalogFilenames[0]),
+      'utf8',
+    );
+    const markdown = buildDocumentMarkdown(
+      definition,
+      template,
+      createSampleDocumentValue(definition),
+    ).combined;
+    const text = extractPdfText(buildNdaPdf(markdown, definition.title).output('arraybuffer'));
+    // Headings are drawn in uppercase as a single run per line so the viewer
+    // lays out word spacing with real font metrics.
+    expect(text).toContain('STATEMENT OF WORK');
+    expect(text).not.toContain('STATEMENTOF');
+  });
+
+  it('strips characters the built-in fonts cannot encode instead of emitting garbage', () => {
+    const definition = nonNdaDefinitions.find(
+      (candidate) => candidate.id === 'data-processing-agreement',
+    )!;
+    const template = readFileSync(
+      resolve(process.cwd(), 'templates', definition.catalogFilenames[0]),
+      'utf8',
+    );
+    const markdown = buildDocumentMarkdown(
+      definition,
+      template,
+      createSampleDocumentValue(definition),
+    ).combined;
+    const output = buildNdaPdf(markdown, definition.title).output('arraybuffer');
+    const text = extractPdfText(output);
+    // The DPA template contains an invisible LEFT-TO-RIGHT MARK inside this
+    // sentence; it must not break the run or leak into the PDF.
+    expect(text).toContain(
+      'Section 19 of the UK Addendum; to the extent ICO issues a revised Approved Addendum',
+    );
+    expect(text).not.toContain('\u0000');
+    expect(text).not.toContain('\u200e');
+  });
+
   it('renders nested clause sub-paragraphs and code blocks in the DPA', () => {
     const definition = nonNdaDefinitions.find((candidate) => candidate.id === 'data-processing-agreement')!;
     const template = readFileSync(

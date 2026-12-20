@@ -81,6 +81,28 @@ function plainText(tokens: Token[] | undefined, style: FontStyle = 'normal'): Te
   return runs;
 }
 
+// Invisible format characters (bidi controls, zero-width spaces, soft hyphens,
+// BOM) that jsPDF's built-in WinAnsi fonts cannot encode; leaving them in makes
+// jsPDF emit NUL-separated UTF-16 garbage and drop part of the run.
+const FORMAT_CHARS = /[\u00AD\u200B-\u200F\u202A-\u202E\u2060-\u2064\u2066-\u206F\uFEFF]/g;
+
+function sanitizeText(text: string): string {
+  return text.replace(FORMAT_CHARS, '');
+}
+
+/**
+ * Measures text using the current font and font size without kerning.
+ * jsPDF's getTextWidth applies kerning adjustments that are never written to
+ * the PDF (text is emitted as plain Tj strings), so it under-measures runs and
+ * places following text on top of the previous run.
+ */
+function measureWidth(doc: jsPDF, text: string): number {
+  return (
+    (doc.getStringUnitWidth(text, { doKerning: false }) * doc.getFontSize()) /
+    doc.internal.scaleFactor
+  );
+}
+
 function ensureSpace(ctx: PdfContext, needed: number): void {
   if (ctx.y + needed > ctx.pageHeight - PAGE_MARGIN_BOTTOM) {
     ctx.doc.addPage();
@@ -108,7 +130,11 @@ function writeRuns(
   }
   const chunks: Chunk[] = [];
   for (const run of runs) {
-    const paragraphs = run.text.split('\n');
+    const cleaned = sanitizeText(run.text);
+    if (cleaned.length === 0 && run.text.length > 0) {
+      continue;
+    }
+    const paragraphs = cleaned.split('\n');
     paragraphs.forEach((paragraph, index) => {
       if (index > 0) {
         chunks.push({ text: '', style: run.style, newline: true });
@@ -140,22 +166,34 @@ function writeRuns(
     if (options.align === 'center') {
       x = ctx.marginX + indent + (width - lineWidth) / 2;
     }
+    // Merge adjacent pieces that share the same style and link so a run of
+    // words is drawn as a single Tj string; the PDF viewer then lays out the
+    // spacing with the real font metrics.
+    const groups: Array<{ text: string; style: FontStyle; link?: string }> = [];
     for (const piece of line) {
-      doc.setFont(PDF_FONT, piece.style);
-      const isLink = !!piece.link;
+      const last = groups[groups.length - 1];
+      if (last && last.style === piece.style && last.link === piece.link) {
+        last.text += piece.text;
+      } else {
+        groups.push({ text: piece.text, style: piece.style, link: piece.link });
+      }
+    }
+    for (const group of groups) {
+      doc.setFont(PDF_FONT, group.style);
+      const isLink = !!group.link;
       if (isLink) {
         doc.setTextColor(...LINK_COLOR);
       } else {
         doc.setTextColor(...INK);
       }
-      doc.text(piece.text, x, ctx.y, { baseline: 'top' });
-      const pieceWidth = doc.getTextWidth(piece.text);
+      doc.text(group.text, x, ctx.y, { baseline: 'top' });
+      const groupWidth = measureWidth(doc, group.text);
       if (isLink) {
         doc.setDrawColor(...LINK_COLOR);
         doc.setLineWidth(0.4);
-        doc.line(x, ctx.y + options.fontSize * 0.95, x + pieceWidth, ctx.y + options.fontSize * 0.95);
+        doc.line(x, ctx.y + options.fontSize * 0.95, x + groupWidth, ctx.y + options.fontSize * 0.95);
       }
-      x += pieceWidth;
+      x += groupWidth;
     }
     ctx.y += lineHeight;
     line = [];
@@ -170,7 +208,7 @@ function writeRuns(
     if (chunk.text.trim().length === 0) {
       if (line.length > 0) {
         doc.setFont(PDF_FONT, chunk.style);
-        const spaceWidth = doc.getTextWidth(chunk.text);
+        const spaceWidth = measureWidth(doc, chunk.text);
         if (lineWidth + spaceWidth <= width) {
           line.push({ text: chunk.text, style: chunk.style, width: spaceWidth });
           lineWidth += spaceWidth;
@@ -179,7 +217,7 @@ function writeRuns(
       continue;
     }
     doc.setFont(PDF_FONT, chunk.style);
-    const chunkWidth = doc.getTextWidth(chunk.text);
+    const chunkWidth = measureWidth(doc, chunk.text);
     if (line.length > 0 && lineWidth + chunkWidth > width) {
       flush();
     }
@@ -188,9 +226,9 @@ function writeRuns(
       let current = '';
       for (const char of chunk.text) {
         doc.setFont(PDF_FONT, chunk.style);
-        if (current && doc.getTextWidth(current + char) > width) {
-          line.push({ text: current, style: chunk.style, link: chunk.link, width: doc.getTextWidth(current) });
-          lineWidth += doc.getTextWidth(current);
+        if (current && measureWidth(doc, current + char) > width) {
+          line.push({ text: current, style: chunk.style, link: chunk.link, width: measureWidth(doc, current) });
+          lineWidth += measureWidth(doc, current);
           flush();
           current = char;
         } else {
@@ -199,7 +237,7 @@ function writeRuns(
       }
       if (current) {
         doc.setFont(PDF_FONT, chunk.style);
-        const currentWidth = doc.getTextWidth(current);
+        const currentWidth = measureWidth(doc, current);
         line.push({ text: current, style: chunk.style, link: chunk.link, width: currentWidth });
         lineWidth += currentWidth;
       }
@@ -240,9 +278,11 @@ function renderTable(ctx: PdfContext, token: Tokens.Table): void {
     const cellLayouts: CellLayout[] = cells.map((cell, index) => {
       // Header cells are bold; in body rows only the first (label) column is.
       const style: FontStyle = options.header || index === 0 ? 'bold' : 'normal';
-      const text = plainText(cell.tokens, style)
-        .map((run) => run.text)
-        .join('')
+      const text = sanitizeText(
+        plainText(cell.tokens, style)
+          .map((run) => run.text)
+          .join(''),
+      )
         .replace(/\s+/g, ' ')
         .trim();
       doc.setFont(PDF_FONT, style);
@@ -530,7 +570,7 @@ export function buildNdaPdf(markdown: string, title = 'Mutual Non-Disclosure Agr
     doc.setFontSize(8);
     doc.setTextColor(107, 114, 128);
     doc.text(
-      `${title} — Page ${page} of ${pageCount}`,
+      `${sanitizeText(title)} — Page ${page} of ${pageCount}`,
       ctx.pageWidth / 2,
       ctx.pageHeight - 28,
       { align: 'center' },
