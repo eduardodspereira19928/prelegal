@@ -1,0 +1,12 @@
+/* Type-check configuration for the Node.js backend in server/. */
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "types": ["node"],
+    "allowImportingTsExtensions": true,
+    "erasableSyntaxOnly": true,
+    "verbatimModuleSyntax": true,
+    "noEmit": true
+  },
+  "include": ["server/**/*.ts"]
+}

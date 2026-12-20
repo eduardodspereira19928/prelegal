@@ -48,3 +48,7 @@ env/
 # Local OpenCode data
 .opencode/cache/
 .opencode/logs/
+
+# Runtime state: SQLite database and service pid/log files
+data/
+.prelegal/
